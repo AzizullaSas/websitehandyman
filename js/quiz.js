@@ -107,7 +107,7 @@
     { value: "Not sure", wide: true }
   ];
 
-  const TV_WALLS = ["Drywall", "Concrete", "Brick", "Tile", "Not sure"];
+  const TV_WALLS = ["Drywall", "Concrete", "Brick", "Not sure"];
   const TV_MOUNT = ["Yes, I have one", "No — bring one", "Recommend one"];
   const TIMING = ["ASAP", "This week", "Flexible"];
 
@@ -192,7 +192,9 @@
   };
 
   // Instant estimate for the thank-you panel: size bracket + the add-ons
-  // the quiz already knows about (concrete wall, mount supplied by us).
+  // the quiz already knows about (concrete or brick wall). Choosing and
+  // bringing a mount is free, but the customer pays for the mount itself
+  // — so the estimate says so instead of adding a number for it.
   function tvEstimate() {
     if (state.tvSize === "Not sure") {
       const base = priceNum("tv-upto-55");
@@ -201,9 +203,12 @@
     const base = priceNum(TV_BRACKETS[state.tvSize]);
     if (base == null) return ""; // e.g. 86"+ — quoted personally
     let total = base;
-    if (state.wall === "Concrete") total += priceNum("addon-concrete") || 0;
-    if (state.mount === "No — bring one") total += priceNum("addon-mount-pickup") || 0;
-    return `typically ${CUR}${total}`;
+    if (state.wall === "Concrete" || state.wall === "Brick") {
+      total += priceNum("addon-concrete") || 0;
+    }
+    const mountExtra = state.mount === "No — bring one" || state.mount === "Recommend one"
+      ? " plus the mount itself" : "";
+    return `typically ${CUR}${total}${mountExtra}`;
   }
 
   /* --------------------------- scheduling --------------------------- */

@@ -1257,6 +1257,29 @@ a { color: var(--teal); }
   margin: 0 0 10px;
 }
 
+/* "What's included" cards (Nov 2026): larger filled icons that show the
+   actual thing (TV + hidden cable, brick wall, wall-mount bracket, TV +
+   sound bar), and every row lines up — icon, title, text and price chip
+   share one track each, so a two-line title ("The Right Mount, Brought
+   Along") no longer pushes its card's text and chip lower than the
+   neighbours'. Subgrid does the lining-up; browsers without it still get
+   the chips on one baseline. */
+.card-icon .ic-gold { stroke: var(--gold); }
+.card-icon .ic-gold-fill { fill: var(--gold); }
+.card-icon .ic-bg { fill: var(--sand-2); }
+.services .card-icon { width: 72px; height: 72px; border-radius: 18px; }
+.services .card-icon svg { width: 52px; height: 52px; }
+.services .card .price-chip { margin-top: auto; }
+@supports (grid-template-rows: subgrid) {
+  .services .card {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+    row-gap: 0;
+  }
+  .services .card .price-chip { margin-top: 0; align-self: end; justify-self: start; }
+}
+
 /* Both a <button> (opens the quiz) and an <a href="sms:"> (cards whose
    job quotes better from a photo) wear this — hence the reset of the
    link defaults alongside the button ones. */

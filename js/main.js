@@ -271,11 +271,18 @@
   // Price chips on the "what's included" cards. Add-ons read "+$30"
   // because they sit on top of the mounting price, not instead of it —
   // "from $30" on the concrete card would read as the whole job.
+  // A string value ("Free selection & pick-up") is shown as-is, and an
+  // optional data-price-note is appended: "+$150 · materials included".
   $$("[data-price-chip]").forEach((chip) => {
     const key = chip.dataset.priceChip;
-    const n = baseNum(P[key]);
-    if (n != null) {
-      chip.textContent = key.indexOf("addon-") === 0 ? `+${CUR}${n}` : `from ${CUR}${n}`;
+    const v = P[key];
+    const n = baseNum(v);
+    let text = "";
+    if (n != null) text = key.indexOf("addon-") === 0 ? `+${CUR}${n}` : `from ${CUR}${n}`;
+    else if (typeof v === "string" && v) text = v;
+    if (text) {
+      if (chip.dataset.priceNote) text += ` · ${chip.dataset.priceNote}`;
+      chip.textContent = text;
       chip.hidden = false;
     }
   });
@@ -286,9 +293,10 @@
     ["tv-56-65", "TV mounting — 56″–65″"],
     ["tv-66-85", "TV mounting — 66″–85″"],
     ["tv-86plus", "TV mounting — 86″ and up"],
-    ["addon-concrete", "Add-on: concrete wall"],
-    ["addon-wire-hiding", "Add-on: wires hidden"],
-    ["addon-mount-pickup", "Add-on: we bring the right mount"]
+    ["addon-concrete", "Add-on: concrete or brick wall"],
+    ["addon-wire-hiding", "Add-on: cables hidden — materials included"],
+    ["addon-mount-pickup", "Mount: we choose it & bring it (you pay only for the mount)"],
+    ["addon-soundbar", "Add-on: sound bar & accessories"]
   ];
   const pricingSection = $("#pricing");
   const pricingRows = $("#pricingRows");

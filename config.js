@@ -116,10 +116,14 @@ window.HAPPY_MAX_CONFIG = {
     "tv-upto-55": 120,
     "tv-56-65": 150,
     "tv-66-85": 190,
-    "tv-86plus": "upon request",
-    "addon-concrete": 30,       // concrete wall add-on
-    "addon-wire-hiding": 50,    // cables hidden add-on
-    "addon-mount-pickup": 50    // we bring the right mount to you
+    "tv-86plus": "Upon request",
+    "addon-concrete": 50,       // concrete or brick wall add-on
+    "addon-wire-hiding": 150,   // cables hidden, materials included
+    // Owner, Nov 2026: choosing the mount and bringing it is free — the
+    // customer pays only for the mount itself. A string, so the quiz
+    // estimate adds nothing for it and says "plus the mount itself".
+    "addon-mount-pickup": "Free selection & pick-up",
+    "addon-soundbar": "Depends on the job"
   },
 
   // Google Business Profile. Buttons/links render only when set.
