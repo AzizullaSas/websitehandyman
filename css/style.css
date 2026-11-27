@@ -1024,20 +1024,16 @@ a { color: var(--teal); }
   font-size: .8rem;
   color: var(--muted);
 }
-/* The end of the quiz (owner, 28.11.2026: "the price must be there at the
-   end"): step 4 opens with it, the thank-you card shows it under Mahalo. */
-.quiz-pricebox.is-lead { margin: 0 0 16px; }
-.quiz-pricebox.is-final { margin: 12px 0 14px; }
-.quiz-pricebox.is-lead,
+/* The price appears only at the end (owner, 28.11.2026): on the thank-you
+   card, under Mahalo — nowhere on steps 1–4. */
 .quiz-pricebox.is-final {
+  margin: 12px 0 14px;
   background: var(--gold-soft);
   border-color: var(--gold);
   border-left-width: 4px;
   padding: 14px 16px;
 }
-.quiz-pricebox.is-lead .qp-head strong,
 .quiz-pricebox.is-final .qp-head strong { font-size: 1.9rem; }
-.quiz-pricebox.is-lead .qp-head span,
 .quiz-pricebox.is-final .qp-head span { font-weight: 700; color: var(--navy); }
 
 .quiz-zip { max-width: 180px; letter-spacing: .08em; }   /* fallback typed box */

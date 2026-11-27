@@ -175,17 +175,16 @@
   const PRICING = CONFIG.pricing || {};
   const CUR = PRICING.currency || "$";
 
-  // The live price (js/quote.js). Owner, 27.11.2026: the visitor sees the
-  // price while answering — size, wall, hidden cables, the drive to their
-  // ZIP — not "Max will text a quote". Recomputed on every render and on
-  // every keystroke in the ZIP box.
+  // The price (js/quote.js): size, wall, hidden cables, the drive to the
+  // job's ZIP. Owner, 28.11.2026: shown only at the end — on the thank-you
+  // card after the request is sent (and in the SMS), never while the
+  // visitor is still answering. No sums anywhere on steps 1–4.
   const currentQuote = () => (QUOTE ? QUOTE.compute({
     tvSize: state.tvSize, wall: state.wall, wires: state.wires,
     mount: state.mount, zip: state.zip
   }, CONFIG) : null);
 
-  // The box under the questions on steps 2–4, and the quote on the
-  // thank-you card. `final` (thank-you) changes only the heading.
+  // The quote on the thank-you card.
   function priceBoxInner(final) {
     const q = currentQuote();
     if (!q || !q.head) return "";
@@ -197,19 +196,11 @@
       ${q.notes.map((n) => `<p class="qp-note">${esc(n)}</p>`).join("")}`;
   }
 
-  const priceBoxHTML = (cls) => {
-    const inner = priceBoxInner(false);
-    return inner ? `<div class="quiz-pricebox${cls ? " " + cls : ""}" data-price-box>${inner}</div>` : "";
-  };
-
   // Typing in the ZIP box must not re-render the card (the keyboard would
-  // drop), so the price box and the ZIP line are patched in place.
+  // drop), so the ZIP line is patched in place.
   function refreshPriceUI() {
-    const inner = priceBoxInner(false);
     const zipNote = zipNoteHTML();
     containers.forEach((c) => {
-      const box = c.querySelector("[data-price-box]");
-      if (box) box.innerHTML = inner;
       const note = c.querySelector("[data-zip-note]");
       if (note) {
         note.innerHTML = zipNote.html;
@@ -220,24 +211,11 @@
 
   function zipNoteHTML() {
     const z = QUOTE ? QUOTE.zipInfo(state.zip, CONFIG) : { status: "empty" };
-    if (z.status === "ok") {
-      return {
-        cls: "is-ok",
-        html: z.fee > 0
-          ? `Drive from Honolulu: <strong>+${CUR}${z.fee}</strong>`
-          : `Drive included`
-      };
-    }
+    // No drive fee here — the price is shown only at the end.
     if (z.status === "not_oahu") {
       return { cls: "is-warn", html: `That ZIP isn't on Oahu — we only work on Oahu.` };
     }
-    const fees = Object.values((CONFIG.travel || {}).fees || {}).filter((n) => typeof n === "number");
-    return {
-      cls: "",
-      html: fees.length
-        ? `Honolulu area: drive included. Farther out: +${CUR}${Math.min.apply(null, fees)}–${CUR}${Math.max.apply(null, fees)}.`
-        : ""
-    };
+    return { cls: "", html: "" };
   }
 
   /* --------------------------- scheduling --------------------------- */
@@ -484,7 +462,6 @@
         ${TV_MOUNT.map((m) => chipHTML(m, m, state.mount === m,
           { field: "mount", wide: m === "Recommend one" })).join("")}
       </div>
-      ${priceBoxHTML()}
       ${statusHTML()}
       <div class="quiz-nav">
         <button type="button" class="quiz-back" data-action="back">← Back</button>
@@ -495,32 +472,22 @@
   // Where the job is. Owner, 28.11.2026: a list to pick from, not a ZIP to
   // type. Each place (quote.js AREAS) carries its ZIP, so state.zip, the
   // drive fee and the server's price are the same as with a typed ZIP.
-  // Grouped by drive fee so the visitor sees the cost while choosing.
-  // Without quote.js the old typed box stays — the funnel never dead-ends.
+  // One A–Z list, no fees beside the names (owner, 28.11.2026: the price
+  // only at the end). Without quote.js the old typed box stays — the
+  // funnel never dead-ends.
   function zipHTML(id) {
     const note = zipNoteHTML();
     const areas = QUOTE && QUOTE.AREAS ? QUOTE.AREAS : [];
     if (areas.length) {
-      const fees = (CONFIG.travel || {}).fees || {};
-      const groups = new Map();
-      areas.forEach((a) => {
-        const fee = typeof fees[a.zip] === "number" ? fees[a.zip] : 0;
-        if (!groups.has(fee)) groups.set(fee, []);
-        groups.get(fee).push(a);
-      });
-      const optgroups = [...groups.keys()].sort((x, y) => x - y).map((fee) => {
-        const label = fee > 0 ? `Drive +${CUR}${fee}` : "Drive included";
-        const opts = groups.get(fee)
-          .slice().sort((a, b) => a.label.localeCompare(b.label))
-          .map((a) => `<option value="${a.zip}"${state.zip === a.zip ? " selected" : ""}>${esc(a.label)}</option>`)
-          .join("");
-        return `<optgroup label="${esc(label)}">${opts}</optgroup>`;
-      }).join("");
+      const options = areas.slice()
+        .sort((a, b) => a.label.localeCompare(b.label))
+        .map((a) => `<option value="${a.zip}"${state.zip === a.zip ? " selected" : ""}>${esc(a.label)}</option>`)
+        .join("");
       return `
       <p class="chip-row-label"><label for="${id}-zip">Where on Oahu is the job?</label></p>
       <select class="quiz-select quiz-area" id="${id}-zip" data-input="zip" required aria-describedby="${id}-zipnote">
         <option value="" disabled${areas.some((a) => a.zip === state.zip) ? "" : " selected"}>Choose your area…</option>
-        ${optgroups}
+        ${options}
       </select>
       <p class="quiz-zip-note${note.cls ? " " + note.cls : ""}" id="${id}-zipnote" data-zip-note>${note.html}</p>`;
     }
@@ -625,7 +592,6 @@
       ${zipHTML(id)}
       ${detailsHTML(id,
         `<p class="chip-row-label"><label for="${id}-details">Anything else we should know? <span class="optional">(optional)</span></label></p>`)}
-      ${priceBoxHTML()}
       ${statusHTML()}
       <div class="quiz-nav">
         <button type="button" class="quiz-back" data-action="back">← Back</button>
@@ -638,15 +604,13 @@
     const reply = open
       ? `Max will text or call you within ${REPLY_TEXT} (${HOURS_TEXT}). No spam, no sharing your info — ever.`
       : `It's after hours right now — Max will reach out first thing next business morning (${HOURS_TEXT}). No spam, no sharing your info — ever.`;
-    // Owner, 28.11.2026: the price has to be there at the end — so on the
-    // last step it leads, big, above the contact fields.
+    // Owner, 28.11.2026: no price while filling in — it appears on the next
+    // screen, once the request is sent, and comes in the text.
     const q = currentQuote();
     const priced = q && q.total != null;
     return `
-      ${priceBoxHTML("is-lead")}
-      <p class="quiz-step-title" tabindex="-1">${priced
-        ? "Where should Max text you to confirm?"
-        : "Where should we send your quote?"}</p>
+      <p class="quiz-step-title" tabindex="-1">Where should we send your quote?</p>
+      ${priced ? `<p class="quiz-microcopy">Your price shows on the next screen — and we text it to you.</p>` : ""}
       <div class="quiz-fields">
         <div class="quiz-field">
           <label for="${id}-name">Your name</label>
