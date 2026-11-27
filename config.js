@@ -113,9 +113,11 @@ window.HAPPY_MAX_CONFIG = {
   // value is set.
   pricing: {
     currency: "$",
-    "tv-upto-55": 120,
+    // Owner, 28.11.2026: $150 minimum for anything up to 65″, $200 for 66–85″.
+    // ⚠️ Same numbers in AI AGENT FOR TG/supabase/functions/submit-lead/quote.ts.
+    "tv-upto-55": 150,
     "tv-56-65": 150,
-    "tv-66-85": 190,
+    "tv-66-85": 200,
     "tv-86plus": "Upon request",
     "addon-concrete": 50,       // concrete or brick wall add-on
     "addon-wire-hiding": 150,   // cables hidden, materials included
