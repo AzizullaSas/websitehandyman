@@ -304,6 +304,14 @@
     const rows = PRICING_ROWS
       .map(([key, label]) => ({ label, value: fmt(P[key], key) }))
       .filter((r) => r.value);
+    // Drive fee by ZIP (config.travel). Honolulu itself is included.
+    const zones = (CONFIG.travel || {}).zones || [];
+    if (zones.length) {
+      rows.push({ label: "Drive: Honolulu, Pearl City, Aiea, Hawaii Kai", value: "included" });
+      zones.forEach(([fee, places]) => {
+        if (typeof fee === "number") rows.push({ label: `Drive: ${places}`, value: `+${CUR}${fee}` });
+      });
+    }
     if (rows.length) {
       pricingRows.innerHTML = rows
         .map((r) =>

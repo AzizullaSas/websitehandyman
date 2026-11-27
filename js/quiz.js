@@ -108,18 +108,16 @@
   ];
 
   const TV_WALLS = ["Drywall", "Concrete", "Brick", "Not sure"];
+  // Hidden cables are a priced add-on (config.pricing["addon-wire-hiding"]),
+  // so the quiz asks — the price on screen has to include it or not.
+  const QUOTE = window.HappyMaxQuote;
+  const TV_WIRES = [QUOTE ? QUOTE.WIRES_YES : "Yes, hide them", "No, leave them", "Not sure"];
   const TV_MOUNT = ["Yes, I have one", "No — bring one", "Recommend one"];
   const TIMING = ["ASAP", "This week", "Flexible"];
 
-  // Where on Oahu the job is. Drive time across the island is the single
-  // biggest scheduling variable, so this rides along to the CRM's
-  // `location` column instead of being asked on the callback.
-  const AREAS = [
-    "Honolulu / Downtown", "Waikiki", "Kakaʻako / Ala Moana",
-    "Kailua", "Kaneohe", "Hawaii Kai", "Aiea / Pearl City",
-    "Kapolei / Ewa Beach", "Mililani / Wahiawa", "North Shore",
-    "Somewhere else on Oahu"
-  ];
+  // Where on Oahu the job is: the ZIP code (step 3). It sets the drive fee
+  // (config.travel) and rides along to the CRM's `location` column as
+  // "Kaneohe 96744" — drive time is the biggest scheduling variable.
 
   const DETAILS_PLACEHOLDER =
     "e.g., mounting over a fireplace, 3rd floor walk-up, old TV to take down…";
@@ -141,14 +139,6 @@
       </p>`;
   }
 
-  // TV size chip → pricing bracket key
-  const TV_BRACKETS = {
-    'Up to 55"': "tv-upto-55",
-    '56" – 65"': "tv-56-65",
-    '66" – 85"': "tv-66-85",
-    '86" or larger': "tv-86plus"
-  };
-
   /* ------------------------------ state ------------------------------ */
 
   const state = {
@@ -156,12 +146,13 @@
     service: SERVICE,   // constant — kept so the CRM payload stays shaped
     tvSize: "",
     wall: "",
+    wires: "",     // hide the cables? — priced add-on
     mount: "",
+    zip: "",       // job ZIP code → drive fee + CRM `location`
     timing: "",    // non-booking paths: ASAP / This week / Flexible
     date: "",      // booking paths: preferred day, ISO "2026-08-12" (HST)
     slot: "",      // booking paths: arrival window value, or "flexible"
-    area: "",      // Oahu neighborhood → CRM `location`
-    details: "",   // free text (step 2 "other" / step 3 optional)
+    details: "",  // free text (step 2 "other" / step 3 optional)
     name: "",
     phone: "",
     email: "",
@@ -184,31 +175,69 @@
   const PRICING = CONFIG.pricing || {};
   const CUR = PRICING.currency || "$";
 
-  const priceNum = (key) => {
-    const v = PRICING[key];
-    if (typeof v === "number") return v;
-    if (Array.isArray(v) && typeof v[0] === "number") return v[0];
-    return null;
+  // The live price (js/quote.js). Owner, 27.11.2026: the visitor sees the
+  // price while answering — size, wall, hidden cables, the drive to their
+  // ZIP — not "Max will text a quote". Recomputed on every render and on
+  // every keystroke in the ZIP box.
+  const currentQuote = () => (QUOTE ? QUOTE.compute({
+    tvSize: state.tvSize, wall: state.wall, wires: state.wires,
+    mount: state.mount, zip: state.zip
+  }, CONFIG) : null);
+
+  // The box under the questions on steps 2–4, and the quote on the
+  // thank-you card. `final` (thank-you) changes only the heading.
+  function priceBoxInner(final) {
+    const q = currentQuote();
+    if (!q || !q.head) return "";
+    const title = final ? "Your quote" : (q.final ? "Your price" : "Your price so far");
+    return `
+      <div class="qp-head"><span>${title}</span><strong>${esc(q.head)}</strong></div>
+      ${q.lines.length ? `<ul class="qp-lines">${q.lines.map((l) =>
+        `<li><span>${esc(l.label)}</span><span>${esc(l.amount)}</span></li>`).join("")}</ul>` : ""}
+      ${q.notes.map((n) => `<p class="qp-note">${esc(n)}</p>`).join("")}`;
+  }
+
+  const priceBoxHTML = () => {
+    const inner = priceBoxInner(false);
+    return inner ? `<div class="quiz-pricebox" data-price-box>${inner}</div>` : "";
   };
 
-  // Instant estimate for the thank-you panel: size bracket + the add-ons
-  // the quiz already knows about (concrete or brick wall). Choosing and
-  // bringing a mount is free, but the customer pays for the mount itself
-  // — so the estimate says so instead of adding a number for it.
-  function tvEstimate() {
-    if (state.tvSize === "Not sure") {
-      const base = priceNum("tv-upto-55");
-      return base != null ? `from ${CUR}${base}` : "";
+  // Typing in the ZIP box must not re-render the card (the keyboard would
+  // drop), so the price box and the ZIP line are patched in place.
+  function refreshPriceUI() {
+    const inner = priceBoxInner(false);
+    const zipNote = zipNoteHTML();
+    containers.forEach((c) => {
+      const box = c.querySelector("[data-price-box]");
+      if (box) box.innerHTML = inner;
+      const note = c.querySelector("[data-zip-note]");
+      if (note) {
+        note.innerHTML = zipNote.html;
+        note.className = "quiz-zip-note" + (zipNote.cls ? " " + zipNote.cls : "");
+      }
+    });
+  }
+
+  function zipNoteHTML() {
+    const z = QUOTE ? QUOTE.zipInfo(state.zip, CONFIG) : { status: "empty" };
+    if (z.status === "ok") {
+      return {
+        cls: "is-ok",
+        html: z.fee > 0
+          ? `${esc(z.name)} — drive from Honolulu <strong>+${CUR}${z.fee}</strong>`
+          : `${esc(z.name)} — drive included`
+      };
     }
-    const base = priceNum(TV_BRACKETS[state.tvSize]);
-    if (base == null) return ""; // e.g. 86"+ — quoted personally
-    let total = base;
-    if (state.wall === "Concrete" || state.wall === "Brick") {
-      total += priceNum("addon-concrete") || 0;
+    if (z.status === "not_oahu") {
+      return { cls: "is-warn", html: `That ZIP isn't on Oahu — we only work on Oahu.` };
     }
-    const mountExtra = state.mount === "No — bring one" || state.mount === "Recommend one"
-      ? " plus the mount itself" : "";
-    return `typically ${CUR}${total}${mountExtra}`;
+    const fees = Object.values((CONFIG.travel || {}).fees || {}).filter((n) => typeof n === "number");
+    return {
+      cls: "",
+      html: fees.length
+        ? `Honolulu area: drive included. Farther out: +${CUR}${Math.min.apply(null, fees)}–${CUR}${Math.max.apply(null, fees)}.`
+        : ""
+    };
   }
 
   /* --------------------------- scheduling --------------------------- */
@@ -445,10 +474,17 @@
       <div class="chip-grid">
         ${TV_WALLS.map((w) => chipHTML(w, w, state.wall === w, { field: "wall" })).join("")}
       </div>
+      <p class="chip-row-label">Hide the cables?</p>
+      <div class="chip-grid">
+        ${TV_WIRES.map((w) => chipHTML(w, w, state.wires === w,
+          { field: "wires", wide: w === "Not sure" })).join("")}
+      </div>
       <p class="chip-row-label">Do you already have a mount?</p>
       <div class="chip-grid">
-        ${TV_MOUNT.map((m) => chipHTML(m, m, state.mount === m, { field: "mount" })).join("")}
+        ${TV_MOUNT.map((m) => chipHTML(m, m, state.mount === m,
+          { field: "mount", wide: m === "Recommend one" })).join("")}
       </div>
+      ${priceBoxHTML()}
       ${statusHTML()}
       <div class="quiz-nav">
         <button type="button" class="quiz-back" data-action="back">← Back</button>
@@ -456,17 +492,16 @@
       </div>`;
   }
 
-  // Area picker — shared by both step-3 branches. A select rather than
-  // chips: 11 options would swamp the card, and one tap on mobile opens
-  // the native picker.
-  function areaHTML(id) {
+  // The job's ZIP code. It replaced the "Which part of Oahu?" list on
+  // 27.11.2026: a neighbourhood can't price the drive, a ZIP can.
+  function zipHTML(id) {
+    const note = zipNoteHTML();
     return `
-      <p class="chip-row-label"><label for="${id}-area">Which part of Oahu?</label></p>
-      <select class="quiz-select" id="${id}-area" data-input="area">
-        <option value="">Choose your area…</option>
-        ${AREAS.map((a) =>
-          `<option value="${esc(a)}"${state.area === a ? " selected" : ""}>${esc(a)}</option>`).join("")}
-      </select>`;
+      <p class="chip-row-label"><label for="${id}-zip">ZIP code of the job</label></p>
+      <input class="quiz-input quiz-zip" id="${id}-zip" data-input="zip" type="text"
+        inputmode="numeric" autocomplete="postal-code" maxlength="5" placeholder="e.g. 96815"
+        aria-describedby="${id}-zipnote" value="${esc(state.zip)}">
+      <p class="quiz-zip-note${note.cls ? " " + note.cls : ""}" id="${id}-zipnote" data-zip-note>${note.html}</p>`;
   }
 
   function timingHTML() {
@@ -559,9 +594,10 @@
       <p class="quiz-step-title" tabindex="-1">When and where?</p>
       <p class="quiz-microcopy">Pick the day that suits you — Max confirms the window when he calls.</p>
       ${isBookingService(state.service) ? whenHTML(id) : timingHTML()}
-      ${areaHTML(id)}
+      ${zipHTML(id)}
       ${detailsHTML(id,
         `<p class="chip-row-label"><label for="${id}-details">Anything else we should know? <span class="optional">(optional)</span></label></p>`)}
+      ${priceBoxHTML()}
       ${statusHTML()}
       <div class="quiz-nav">
         <button type="button" class="quiz-back" data-action="back">← Back</button>
@@ -597,6 +633,7 @@
         <label for="${id}-website">Website</label>
         <input id="${id}-website" data-input="website" name="website" type="text" tabindex="-1" autocomplete="off">
       </div>
+      ${priceBoxHTML()}
       <p class="quiz-note">${reply}</p>
       ${statusHTML()}
       <button type="button" class="btn btn-gold btn-lg quiz-submit${state.sending ? " is-loading" : ""}"
@@ -614,9 +651,9 @@
   function thanksHTML() {
     const open = isOpenNow();
     const timing = open
-      ? `Max will text or call you at <strong>${esc(state.phone)}</strong> within ${REPLY_TEXT} (${HOURS_TEXT}) with your flat quote.`
+      ? `Max will text or call you at <strong>${esc(state.phone)}</strong> within ${REPLY_TEXT} (${HOURS_TEXT}) to confirm the time.`
       : `It's after hours right now, so you'll hear from Max at <strong>${esc(state.phone)}</strong> first thing next business morning.`;
-    const price = tvEstimate();
+    const quote = priceBoxInner(true);
     // Read back the requested slot, and say plainly that it isn't booked.
     // Nothing on this site reserves time, so nothing here may imply it.
     const when = state.date
@@ -629,7 +666,8 @@
         <h3 tabindex="-1">Mahalo, ${esc(state.name.split(" ")[0] || state.name)} — you're on the list!</h3>
         <p>Here's what happens next: ${timing} Save this number so you know it's us: <strong>${PHONE_DISPLAY}</strong>.</p>
         ${when}
-        ${price ? `<p class="quiz-price-hint">Based on your answers, this job is <strong>${esc(price)}</strong>. Max will text your exact flat quote.</p>` : ""}
+        ${quote ? `<div class="quiz-pricebox is-final">${quote}
+          <p class="qp-foot">It changes only if the job turns out different from your answers — Max checks with you before any drilling.</p></div>` : ""}
         <div class="quiz-thanks-actions">
           <a class="btn btn-gold" href="tel:${PHONE}" data-track="call_click" data-placement="thankyou">Call now instead</a>
           <a class="btn btn-outline" href="${SMS_PHOTO}" data-track="sms_click" data-placement="thankyou">Text us a photo of the job</a>
@@ -802,11 +840,12 @@
     state.step = 1;
     state.tvSize = "";
     state.wall = "";
+    state.wires = "";
     state.mount = "";
     state.timing = "";
     state.date = "";
     state.slot = "";
-    state.area = "";
+    state.zip = "";
     state.details = "";
     state.error = "";
     state.sending = false;
@@ -879,9 +918,14 @@
       expired = "That time is no longer available — please pick another.";
     }
 
+    const zip = state.step === 3 && QUOTE ? QUOTE.zipInfo(state.zip, CONFIG) : null;
+
     if (state.step === 2 && !state.wall) {
       error = "Pick the closest wall type — \"Not sure\" is fine.";
       field = "wall";
+    } else if (state.step === 2 && !state.wires) {
+      error = "Hide the cables or not? — \"Not sure\" is fine.";
+      field = "wires";
     } else if (booking && !state.date) {
       error = expired || "Pick the day that works best for you.";
       field = "date";
@@ -891,9 +935,12 @@
     } else if (state.step === 3 && !booking && !state.timing) {
       error = "Pick a timing — \"Flexible\" is fine.";
       field = "timing";
-    } else if (state.step === 3 && !state.area) {
-      error = "Pick your part of the island so we can plan the drive.";
-      focusSel = [".quiz-select"];
+    } else if (zip && zip.status === "not_oahu") {
+      error = `That ZIP code isn't on Oahu — we only work on Oahu. Call ${PHONE_DISPLAY} if that's a mistake.`;
+      focusSel = [".quiz-zip"];
+    } else if (zip && zip.status !== "ok") {
+      error = "Enter the 5-digit ZIP code of the job — it sets the drive fee.";
+      focusSel = [".quiz-zip"];
     }
     if (error) {
       state.error = error;
@@ -905,11 +952,20 @@
     return true;
   }
 
+  // "Kaneohe 96744" — what the CRM's `location` column and the Telegram
+  // card show. Built from the ZIP; empty until the ZIP is a real Oahu one.
+  function areaLabel() {
+    const z = QUOTE ? QUOTE.zipInfo(state.zip, CONFIG) : null;
+    if (z && z.status === "ok") return `${z.name} ${z.zip}`;
+    return state.zip ? `ZIP ${state.zip}` : "";
+  }
+
   function buildMessage() {
     const parts = [];
     // TV size and wall type are NOT repeated here — they travel as their
     // own payload keys and submit-lead prepends them to the message.
     parts.push("Service: " + SERVICE_LABEL);
+    if (state.wires) parts.push("Cables: " + state.wires);
     if (state.mount) parts.push("Mount: " + state.mount);
     // Booking paths carry a day + window; the others still carry the old
     // ASAP/This week/Flexible answer. Never both — one question, one line.
@@ -919,7 +975,10 @@
     } else if (state.timing) {
       parts.push("Timing: " + state.timing);
     }
-    if (state.area) parts.push("Area: " + state.area);
+    const area = areaLabel();
+    if (area) parts.push("Area: " + area);
+    const q = currentQuote();
+    if (q && q.head) parts.push("Site price: " + q.head);
     if (state.details.trim()) parts.push("Details: " + state.details.trim().slice(0, MAX_DETAILS));
     const attr = getAttribution();
     if (attr) parts.push("Src: " + attr);
@@ -930,6 +989,7 @@
     if (state.sending) return;
 
     const honeypot = container.querySelector('[data-input="website"]');
+    const quote = currentQuote();
     const data = {
       name: state.name.trim(),
       phone: state.phone.trim(),
@@ -938,7 +998,13 @@
       wall_type: state.wall,
       message: buildMessage(),
       service: state.service,
-      area: state.area,
+      area: areaLabel(),
+      // The price the visitor saw. submit-lead works it out again from
+      // the answers with its own copy of the prices, and only a match goes
+      // into the SMS — a hand-made POST can't text someone a fake price.
+      zip: state.zip,
+      wire_hiding: state.wires,
+      quote_total: quote && quote.total != null ? quote.total : "",
       // Sent as their own keys so the Telegram card can lay them out as
       // labelled blocks instead of re-printing the whole serialized
       // `message` under a speech bubble.
@@ -1071,8 +1137,24 @@
       if (key === "details" && input.value.length > MAX_DETAILS) {
         input.value = input.value.slice(0, MAX_DETAILS);
       }
+      // zip: digits only, five at most
+      if (key === "zip") {
+        const digits = input.value.replace(/\D/g, "").slice(0, 5);
+        if (digits !== input.value) input.value = digits;
+      }
       if (state[key] === input.value) return;
       state[key] = input.value;
+      // the price follows the ZIP as it is typed — patched, not re-rendered
+      if (key === "zip") {
+        if (state.error && state.step === 3) {
+          state.error = "";
+          containers.forEach((c) => {
+            const s = c.querySelector(".quiz-status");
+            if (s) { s.textContent = ""; s.classList.remove("is-error"); }
+          });
+        }
+        refreshPriceUI();
+      }
       // update the counter in place — re-rendering would drop focus mid-typing
       if (key === "details") {
         const left = MAX_DETAILS - input.value.length;

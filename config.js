@@ -126,6 +126,38 @@ window.HAPPY_MAX_CONFIG = {
     "addon-soundbar": "Depends on the job"
   },
 
+  // ─────────────────────── DRIVE FEE BY ZIP ───────────────────────
+  // Owner, 27.11.2026: the business is based in Honolulu, so a job far
+  // from town costs more. The quiz asks for the job's ZIP code and adds
+  // the fee to the price it shows; js/quote.js knows which ZIPs are on
+  // Oahu and what each one is called.
+  //
+  //   fees    — ZIP → extra dollars. Any other Oahu ZIP (town Honolulu,
+  //             Pearl City, Aiea, Hawaii Kai, the bases near town) has
+  //             the drive included in the price.
+  //   zones   — the two lines the "Typical pricing" table shows.
+  //
+  // ⚠️ The same prices and fees are written in the submit-lead function
+  // (AI AGENT FOR TG/supabase/functions/submit-lead/quote.ts). That copy
+  // decides the price in the SMS to the client. Change one — change the
+  // other: if they disagree, the SMS goes out without a price and the
+  // Telegram card flags the mismatch.
+  travel: {
+    fees: {
+      // +$30 — Ewa, Kapolei, Waipahu, Kunia, Mililani, Kailua, Kaneohe, Waimanalo
+      "96706": 30, "96707": 30, "96709": 30, "96862": 30, "96797": 30,
+      "96759": 30, "96789": 30, "96734": 30, "96744": 30, "96863": 30,
+      "96795": 30,
+      // +$50 — North Shore, Windward north, Wahiawa, Waianae coast
+      "96712": 50, "96791": 50, "96731": 50, "96762": 50, "96717": 50,
+      "96730": 50, "96786": 50, "96854": 50, "96857": 50, "96792": 50
+    },
+    zones: [
+      [30, "Ewa, Kapolei, Waipahu, Mililani, Kailua, Kaneohe, Waimanalo"],
+      [50, "North Shore, Laie, Hauula, Wahiawa, Waianae"]
+    ]
+  },
+
   // Google Business Profile. Buttons/links render only when set.
   //   profileUrl — the public Maps/GBP listing URL
   //   reviewUrl  — the short "write a review" link (g.page/r/…)

@@ -105,6 +105,11 @@
             ? data.preferred_hour : "",
           preferred_time: data.preferred_time || "",
           attribution: data.attribution || "",
+          // Price inputs (27.11.2026): submit-lead recomputes the price
+          // from these and compares it with what the visitor was shown.
+          zip: data.zip || "",
+          wire_hiding: data.wire_hiding || "",
+          quote_total: typeof data.quote_total === "number" ? data.quote_total : "",
           website: data.website || "" // honeypot — empty for real visitors
         })
       });

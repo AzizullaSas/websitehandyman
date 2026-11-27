@@ -979,6 +979,62 @@ a { color: var(--teal); }
    two identical boxes stacked would flatten into one grey block */
 .quiz-when-hint { border-left: 3px solid var(--gold); }
 
+/* ---------- live price (steps 2–4, thank-you) ----------
+   Added 27.11.2026: the visitor sees the price while answering. */
+.quiz-pricebox {
+  margin: 14px 0 4px;
+  background: var(--sand);
+  border: 1px solid var(--kraft);
+  border-left: 3px solid var(--gold);
+  border-radius: var(--r-md);
+  padding: 12px 14px;
+  font-size: .88rem;
+}
+.quiz-pricebox:empty { display: none; }
+.qp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+  color: var(--slate);
+}
+.qp-head strong {
+  font-family: "Plus Jakarta Sans", Inter, sans-serif;
+  font-size: 1.35rem;
+  color: var(--navy, #112e5e);
+  font-variant-numeric: tabular-nums;
+}
+.qp-lines {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px dashed var(--kraft);
+}
+.qp-lines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  color: var(--slate);
+}
+.qp-lines li span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qp-note, .qp-foot {
+  margin: 6px 0 0;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.quiz-pricebox.is-final { margin-top: 0; }
+
+.quiz-zip { max-width: 180px; letter-spacing: .08em; }
+.quiz-zip-note {
+  font-size: .8rem;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+.quiz-zip-note.is-ok { color: var(--teal); }
+.quiz-zip-note.is-warn { color: #c4443a; }
+
 .quiz-noscript p { margin: 0; }
 
 /* ============================================================
