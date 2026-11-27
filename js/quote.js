@@ -30,6 +30,26 @@
     "96861": "Camp Smith", "96862": "Kalaeloa", "96863": "Kaneohe Bay (MCBH)"
   };
 
+  // The quiz's "Where on Oahu is the job?" list (owner, 28.11.2026: pick
+  // from a list instead of typing a ZIP). Each place sends its ZIP, so the
+  // drive fee and the server's price work exactly as with a typed ZIP. The
+  // quiz groups these by the fee in config.travel.fees. One entry per ZIP:
+  // two options with the same value couldn't both stay selected.
+  const AREAS = [
+    ["96701", "Aiea"], ["96814", "Ala Moana / Kakaako"], ["96821", "Aina Haina / Niu Valley"],
+    ["96861", "Camp Smith"], ["96813", "Downtown Honolulu"], ["96858", "Fort Shafter"],
+    ["96825", "Hawaii Kai"], ["96853", "Hickam"], ["96816", "Kaimuki / Diamond Head / Kahala"],
+    ["96819", "Kalihi / Airport"], ["96817", "Kalihi / Nuuanu"], ["96822", "Manoa / Makiki"],
+    ["96826", "Moiliili / McCully"], ["96782", "Pearl City"], ["96860", "Pearl Harbor"],
+    ["96818", "Salt Lake / Moanalua"], ["96859", "Tripler"], ["96815", "Waikiki"],
+    ["96706", "Ewa Beach"], ["96862", "Kalaeloa"], ["96707", "Kapolei / Makakilo"],
+    ["96734", "Kailua"], ["96744", "Kaneohe"], ["96863", "Kaneohe Bay (MCBH)"],
+    ["96759", "Kunia"], ["96789", "Mililani"], ["96795", "Waimanalo"], ["96797", "Waipahu"],
+    ["96712", "Haleiwa"], ["96717", "Hauula"], ["96730", "Kaaawa"], ["96731", "Kahuku"],
+    ["96762", "Laie"], ["96857", "Schofield Barracks"], ["96786", "Wahiawa"],
+    ["96791", "Waialua"], ["96792", "Waianae / Makaha / Nanakuli"], ["96854", "Wheeler"]
+  ].map(([zip, label]) => ({ zip, label }));
+
   function isOahuZip(zip) {
     if (NAMES[zip]) return true;
     const n = Number(zip);
@@ -115,7 +135,7 @@
       const fees = Object.values(((config || {}).travel || {}).fees || {}).filter((n) => typeof n === "number");
       if (fees.length) {
         notes.push("Outside Honolulu the drive adds " + money(Math.min.apply(null, fees)) +
-          "–" + money(Math.max.apply(null, fees)) + " — we'll ask your ZIP code.");
+          "–" + money(Math.max.apply(null, fees)) + " — you'll pick your area next.");
       }
     }
 
@@ -128,5 +148,5 @@
     return { total, head, lines, notes, final: total != null && certain, zip: z };
   }
 
-  window.HappyMaxQuote = { zipInfo, compute, isOahuZip, WIRES_YES };
+  window.HappyMaxQuote = { zipInfo, compute, isOahuZip, WIRES_YES, AREAS };
 })();

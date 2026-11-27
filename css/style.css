@@ -1024,9 +1024,24 @@ a { color: var(--teal); }
   font-size: .8rem;
   color: var(--muted);
 }
-.quiz-pricebox.is-final { margin-top: 0; }
+/* The end of the quiz (owner, 28.11.2026: "the price must be there at the
+   end"): step 4 opens with it, the thank-you card shows it under Mahalo. */
+.quiz-pricebox.is-lead { margin: 0 0 16px; }
+.quiz-pricebox.is-final { margin: 12px 0 14px; }
+.quiz-pricebox.is-lead,
+.quiz-pricebox.is-final {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  border-left-width: 4px;
+  padding: 14px 16px;
+}
+.quiz-pricebox.is-lead .qp-head strong,
+.quiz-pricebox.is-final .qp-head strong { font-size: 1.9rem; }
+.quiz-pricebox.is-lead .qp-head span,
+.quiz-pricebox.is-final .qp-head span { font-weight: 700; color: var(--navy); }
 
-.quiz-zip { max-width: 180px; letter-spacing: .08em; }
+.quiz-zip { max-width: 180px; letter-spacing: .08em; }   /* fallback typed box */
+.quiz-area:invalid, .quiz-area option[value=""] { color: var(--muted); }
 .quiz-zip-note {
   font-size: .8rem;
   color: var(--muted);

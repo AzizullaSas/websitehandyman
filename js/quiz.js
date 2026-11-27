@@ -197,9 +197,9 @@
       ${q.notes.map((n) => `<p class="qp-note">${esc(n)}</p>`).join("")}`;
   }
 
-  const priceBoxHTML = () => {
+  const priceBoxHTML = (cls) => {
     const inner = priceBoxInner(false);
-    return inner ? `<div class="quiz-pricebox" data-price-box>${inner}</div>` : "";
+    return inner ? `<div class="quiz-pricebox${cls ? " " + cls : ""}" data-price-box>${inner}</div>` : "";
   };
 
   // Typing in the ZIP box must not re-render the card (the keyboard would
@@ -224,8 +224,8 @@
       return {
         cls: "is-ok",
         html: z.fee > 0
-          ? `${esc(z.name)} — drive from Honolulu <strong>+${CUR}${z.fee}</strong>`
-          : `${esc(z.name)} — drive included`
+          ? `Drive from Honolulu: <strong>+${CUR}${z.fee}</strong>`
+          : `Drive included`
       };
     }
     if (z.status === "not_oahu") {
@@ -492,10 +492,38 @@
       </div>`;
   }
 
-  // The job's ZIP code. It replaced the "Which part of Oahu?" list on
-  // 27.11.2026: a neighbourhood can't price the drive, a ZIP can.
+  // Where the job is. Owner, 28.11.2026: a list to pick from, not a ZIP to
+  // type. Each place (quote.js AREAS) carries its ZIP, so state.zip, the
+  // drive fee and the server's price are the same as with a typed ZIP.
+  // Grouped by drive fee so the visitor sees the cost while choosing.
+  // Without quote.js the old typed box stays — the funnel never dead-ends.
   function zipHTML(id) {
     const note = zipNoteHTML();
+    const areas = QUOTE && QUOTE.AREAS ? QUOTE.AREAS : [];
+    if (areas.length) {
+      const fees = (CONFIG.travel || {}).fees || {};
+      const groups = new Map();
+      areas.forEach((a) => {
+        const fee = typeof fees[a.zip] === "number" ? fees[a.zip] : 0;
+        if (!groups.has(fee)) groups.set(fee, []);
+        groups.get(fee).push(a);
+      });
+      const optgroups = [...groups.keys()].sort((x, y) => x - y).map((fee) => {
+        const label = fee > 0 ? `Drive +${CUR}${fee}` : "Drive included";
+        const opts = groups.get(fee)
+          .slice().sort((a, b) => a.label.localeCompare(b.label))
+          .map((a) => `<option value="${a.zip}"${state.zip === a.zip ? " selected" : ""}>${esc(a.label)}</option>`)
+          .join("");
+        return `<optgroup label="${esc(label)}">${opts}</optgroup>`;
+      }).join("");
+      return `
+      <p class="chip-row-label"><label for="${id}-zip">Where on Oahu is the job?</label></p>
+      <select class="quiz-select quiz-area" id="${id}-zip" data-input="zip" required aria-describedby="${id}-zipnote">
+        <option value="" disabled${areas.some((a) => a.zip === state.zip) ? "" : " selected"}>Choose your area…</option>
+        ${optgroups}
+      </select>
+      <p class="quiz-zip-note${note.cls ? " " + note.cls : ""}" id="${id}-zipnote" data-zip-note>${note.html}</p>`;
+    }
     return `
       <p class="chip-row-label"><label for="${id}-zip">ZIP code of the job</label></p>
       <input class="quiz-input quiz-zip" id="${id}-zip" data-input="zip" type="text"
@@ -610,8 +638,15 @@
     const reply = open
       ? `Max will text or call you within ${REPLY_TEXT} (${HOURS_TEXT}). No spam, no sharing your info — ever.`
       : `It's after hours right now — Max will reach out first thing next business morning (${HOURS_TEXT}). No spam, no sharing your info — ever.`;
+    // Owner, 28.11.2026: the price has to be there at the end — so on the
+    // last step it leads, big, above the contact fields.
+    const q = currentQuote();
+    const priced = q && q.total != null;
     return `
-      <p class="quiz-step-title" tabindex="-1">Where should we send your quote?</p>
+      ${priceBoxHTML("is-lead")}
+      <p class="quiz-step-title" tabindex="-1">${priced
+        ? "Where should Max text you to confirm?"
+        : "Where should we send your quote?"}</p>
       <div class="quiz-fields">
         <div class="quiz-field">
           <label for="${id}-name">Your name</label>
@@ -633,7 +668,6 @@
         <label for="${id}-website">Website</label>
         <input id="${id}-website" data-input="website" name="website" type="text" tabindex="-1" autocomplete="off">
       </div>
-      ${priceBoxHTML()}
       <p class="quiz-note">${reply}</p>
       ${statusHTML()}
       <button type="button" class="btn btn-gold btn-lg quiz-submit${state.sending ? " is-loading" : ""}"
@@ -664,10 +698,10 @@
     return `
       <div class="quiz-thanks">
         <h3 tabindex="-1">Mahalo, ${esc(state.name.split(" ")[0] || state.name)} — you're on the list!</h3>
-        <p>Here's what happens next: ${timing} Save this number so you know it's us: <strong>${PHONE_DISPLAY}</strong>.</p>
-        ${when}
         ${quote ? `<div class="quiz-pricebox is-final">${quote}
           <p class="qp-foot">It changes only if the job turns out different from your answers — Max checks with you before any drilling.</p></div>` : ""}
+        <p>Here's what happens next: ${timing} Save this number so you know it's us: <strong>${PHONE_DISPLAY}</strong>.</p>
+        ${when}
         <div class="quiz-thanks-actions">
           <a class="btn btn-gold" href="tel:${PHONE}" data-track="call_click" data-placement="thankyou">Call now instead</a>
           <a class="btn btn-outline" href="${SMS_PHOTO}" data-track="sms_click" data-placement="thankyou">Text us a photo of the job</a>
@@ -937,10 +971,10 @@
       field = "timing";
     } else if (zip && zip.status === "not_oahu") {
       error = `That ZIP code isn't on Oahu — we only work on Oahu. Call ${PHONE_DISPLAY} if that's a mistake.`;
-      focusSel = [".quiz-zip"];
+      focusSel = [".quiz-zip", ".quiz-area"];
     } else if (zip && zip.status !== "ok") {
-      error = "Enter the 5-digit ZIP code of the job — it sets the drive fee.";
-      focusSel = [".quiz-zip"];
+      error = "Choose where on Oahu the job is — it sets the drive fee.";
+      focusSel = [".quiz-area", ".quiz-zip"];
     }
     if (error) {
       state.error = error;
