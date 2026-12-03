@@ -289,8 +289,8 @@
 
   // typical-pricing section
   const PRICING_ROWS = [
-    ["tv-upto-55", "TV mounting — up to 55″"],
-    ["tv-56-65", "TV mounting — 56″–65″"],
+    // Owner, 03.12.2026: one row — same $150 for any TV up to 65″.
+    ["tv-56-65", "TV mounting — up to 65″"],
     ["tv-66-85", "TV mounting — 66″–85″"],
     ["tv-86plus", "TV mounting — 86″ and up"],
     ["addon-concrete", "Add-on: concrete or brick wall"],
